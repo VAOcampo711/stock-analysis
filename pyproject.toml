@@ -1,0 +1,14 @@
+[project]
+name = "stock-analysis"
+version = "0.1.0"
+description = "Fetch stock price history from Yahoo Finance, compute technical indicators and chart them."
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"

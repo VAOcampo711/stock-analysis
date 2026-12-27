@@ -10,7 +10,7 @@ Column names produced by ``add_indicators``:
     SMA_<n>, EMA_<n>, RSI_<n>, MACD, MACD_signal, MACD_hist,
     BB_lower, BB_middle, BB_upper
 """
-from typing import Dict, Iterable
+from collections.abc import Iterable
 
 import pandas as pd
 import pandas_ta as ta
@@ -55,12 +55,13 @@ def macd(close: pd.Series, fast: int = 12, slow: int = 26, signal: int = 9) -> p
     result = ta.macd(close, fast=fast, slow=slow, signal=signal)
     if result is None:
         return pd.DataFrame(float("nan"), index=close.index, columns=columns)
-    suffix = f"_{fast}_{slow}_{signal}"
-    return result.rename(columns={
-        f"MACD{suffix}": "MACD",
-        f"MACDs{suffix}": "MACD_signal",
-        f"MACDh{suffix}": "MACD_hist",
-    })[columns]
+    # Match by prefix: pandas-ta swaps fast/slow when fast > slow, changing the suffix order.
+    rename = {}
+    for col in result.columns:
+        for prefix, new in (("MACD_", "MACD"), ("MACDs_", "MACD_signal"), ("MACDh_", "MACD_hist")):
+            if col.startswith(prefix):
+                rename[col] = new
+    return result.rename(columns=rename)[columns]
 
 
 def bollinger_bands(close: pd.Series, length: int = 20, std: float = 2.0) -> pd.DataFrame:
@@ -89,13 +90,14 @@ def add_indicators(
     sma_lengths: Iterable[int] = (20, 50),
     ema_lengths: Iterable[int] = (),
     rsi_length: int = 14,
-    macd_params: tuple = (12, 26, 9),
+    macd_params: tuple[int, int, int] | None = (12, 26, 9),
     bbands_length: int = 20,
     bbands_std: float = 2.0,
 ) -> pd.DataFrame:
     """Return a copy of ``data`` with indicator columns added, computed from ``Close``.
 
     Early rows are NaN until each indicator's window fills (e.g. SMA_50 needs 50 rows).
+    Calling ``add_indicators`` again overwrites existing indicator columns cleanly.
     """
     out = data.copy()
     close = out["Close"]
@@ -106,10 +108,9 @@ def add_indicators(
     if rsi_length:
         out[f"RSI_{rsi_length}"] = rsi(close, rsi_length)
     if macd_params:
-        out = out.join(macd(close, *macd_params), how="left", on=None, validate="one_to_one")
+        out = out.assign(**macd(close, *macd_params))
     if bbands_length:
-        out = out.join(bollinger_bands(close, bbands_length, bbands_std),
-                       how="left", on=None, validate="one_to_one")
+        out = out.assign(**bollinger_bands(close, bbands_length, bbands_std))
     return out
 
 
@@ -118,21 +119,41 @@ def daily_returns(close: pd.Series) -> pd.Series:
     return close.pct_change(fill_method=None)
 
 
-def returns_correlation(stocks: Dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """Correlation matrix of daily returns across symbols.
-
-    ``stocks`` is the dict returned by ``StockDataFetcher.get_multiple_stocks``. Empty
-    frames (failed fetches) are skipped. Indexes are reduced to calendar dates so
-    tickers from exchanges in different timezones still line up.
-    """
-    closes = {}
+def _extract_daily_closes(stocks: dict[str, pd.DataFrame]) -> dict[str, pd.Series]:
+    closes: dict[str, pd.Series] = {}
     for symbol, df in stocks.items():
-        if df.empty:
+        if df.empty or "Close" not in df.columns:
             continue
-        close = df["Close"].copy()
+        close = df["Close"].dropna().copy()
+        if close.empty:
+            continue
         if close.index.tz is not None:
             close.index = close.index.tz_localize(None)
         close.index = close.index.normalize()
-        closes[symbol] = close
-    prices = pd.DataFrame(closes)
-    return prices.pct_change(fill_method=None).corr()
+        closes[symbol] = close[~close.index.duplicated(keep="last")].sort_index()
+    return closes
+
+
+def returns_correlation(stocks: dict[str, pd.DataFrame], min_periods: int = 3) -> pd.DataFrame:
+    """Correlation matrix of daily returns across symbols.
+
+    ``stocks`` is the dict returned by ``StockDataFetcher.get_multiple_stocks``. Empty
+    frames (failed fetches) are skipped. Indexes are reduced to calendar dates,
+    deduplicated, and aligned pairwise so tickers from different exchanges or trading
+    calendars (e.g. 5-day equities vs 7-day crypto) are compared over matching intervals.
+    """
+    closes = _extract_daily_closes(stocks)
+    symbols = list(closes)
+    corr = pd.DataFrame(float("nan"), index=symbols, columns=symbols)
+    for i, sym_a in enumerate(symbols):
+        if len(closes[sym_a]) > min_periods:
+            corr.loc[sym_a, sym_a] = 1.0
+        for sym_b in symbols[i + 1:]:
+            pair = pd.concat([closes[sym_a], closes[sym_b]], axis=1, join="inner")
+            if len(pair) <= min_periods:
+                continue
+            rets = pair.pct_change(fill_method=None).iloc[1:]
+            value = rets.iloc[:, 0].corr(rets.iloc[:, 1], min_periods=min_periods)
+            corr.loc[sym_a, sym_b] = value
+            corr.loc[sym_b, sym_a] = value
+    return corr

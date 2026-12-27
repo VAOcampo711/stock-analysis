@@ -29,7 +29,7 @@ The easiest way is interactive mode, which asks three questions:
 
 ```text
 $ python main.py --interactive
-Ticker symbol: tsla
+Ticker symbol [AAPL]: tsla
 Period (1d, 5d, 1mo, 3mo, 6mo, 1y, 2y, 5y, 10y, ytd, max) [1y]:
 Compare with (tickers separated by spaces, blank for none): msft nvda
 ```
