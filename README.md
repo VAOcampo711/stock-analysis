@@ -12,7 +12,7 @@ A command-line tool that downloads a stock's daily price history from Yahoo Fina
 ## Setup
 
 ```bash
-git clone https://github.com/<your-username>/stock-analysis.git
+git clone https://github.com/VAOcampo711/stock-analysis.git
 cd stock-analysis
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate

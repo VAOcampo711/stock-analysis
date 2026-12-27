@@ -1,5 +1,6 @@
 # Python
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 
@@ -7,5 +8,12 @@ __pycache__/
 .idea/
 .DS_Store
 
+# Secrets and local settings
+.env
+.claude/settings.local.json
+
 # Chart output (python main.py --save charts)
 charts/
+
+# Drafts and notes from Claude, not published
+claude_wip/

@@ -106,15 +106,16 @@ def add_indicators(
     if rsi_length:
         out[f"RSI_{rsi_length}"] = rsi(close, rsi_length)
     if macd_params:
-        out = out.join(macd(close, *macd_params))
+        out = out.join(macd(close, *macd_params), how="left", on=None, validate="one_to_one")
     if bbands_length:
-        out = out.join(bollinger_bands(close, bbands_length, bbands_std))
+        out = out.join(bollinger_bands(close, bbands_length, bbands_std),
+                       how="left", on=None, validate="one_to_one")
     return out
 
 
 def daily_returns(close: pd.Series) -> pd.Series:
     """Fractional day-over-day change in price (0.01 = +1%)."""
-    return close.pct_change()
+    return close.pct_change(fill_method=None)
 
 
 def returns_correlation(stocks: Dict[str, pd.DataFrame]) -> pd.DataFrame:
@@ -134,4 +135,4 @@ def returns_correlation(stocks: Dict[str, pd.DataFrame]) -> pd.DataFrame:
         close.index = close.index.normalize()
         closes[symbol] = close
     prices = pd.DataFrame(closes)
-    return prices.pct_change().corr()
+    return prices.pct_change(fill_method=None).corr()

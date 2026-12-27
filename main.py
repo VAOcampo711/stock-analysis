@@ -14,6 +14,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
+from matplotlib.figure import Figure
 
 from src.data_fetcher import StockDataFetcher
 from src.indicators import add_indicators, returns_correlation
@@ -67,6 +68,23 @@ def _value(v: float, prefix: str = "") -> str:
     return "n/a (not enough data for this period)" if pd.isna(v) else f"{prefix}{v:,.2f}"
 
 
+def _rsi_zone(rsi: float) -> str:
+    if pd.isna(rsi):
+        return ""
+    if rsi > 70:
+        return "  (overbought, >70)"
+    if rsi < 30:
+        return "  (oversold, <30)"
+    return "  (neutral, 30-70)"
+
+
+def _macd_text(macd: float, signal: float) -> str:
+    if pd.isna(signal):
+        return _value(signal)
+    side = "above" if macd > signal else "below"
+    return f"{macd:,.2f}, {side} its signal line ({signal:,.2f})"
+
+
 def print_summary(symbol: str, data: pd.DataFrame) -> None:
     latest = data.iloc[-1]
     change = (latest["Close"] / data["Close"].iloc[0] - 1) * 100
@@ -81,12 +99,42 @@ def print_summary(symbol: str, data: pd.DataFrame) -> None:
     rsi_col = next((c for c in data.columns if c.startswith("RSI_")), None)
     if rsi_col:
         rsi = latest[rsi_col]
-        zone = "" if pd.isna(rsi) else \
-            "  (overbought, >70)" if rsi > 70 else "  (oversold, <30)" if rsi < 30 else "  (neutral, 30-70)"
-        print(f"  {rsi_col.replace('_', ' '):<14}{_value(rsi)}{zone}")
-    if "MACD" in data.columns and not pd.isna(latest["MACD_signal"]):
-        side = "above" if latest["MACD"] > latest["MACD_signal"] else "below"
-        print(f"  {'MACD':<14}{latest['MACD']:,.2f}, {side} its signal line ({latest['MACD_signal']:,.2f})")
+        print(f"  {rsi_col.replace('_', ' '):<14}{_value(rsi)}{_rsi_zone(rsi)}")
+    if "MACD" in data.columns:
+        print(f"  {'MACD':<14}{_macd_text(latest['MACD'], latest['MACD_signal'])}")
+
+
+def compare_returns(fetcher: StockDataFetcher, symbol: str, data: pd.DataFrame,
+                    tickers: list[str], period: str) -> Figure | None:
+    """Print how ``symbol``'s daily returns correlate with ``tickers`` and return the heatmap.
+
+    Returns None when there is nothing to compare: no ticker other than ``symbol``, or no data for them.
+    """
+    others = [s for s in dict.fromkeys(s.upper() for s in tickers) if s != symbol]
+    if not others:
+        return None
+    print(f"\nFetching {', '.join(others)} for comparison...")
+    stocks = {symbol: data, **fetcher.get_multiple_stocks(others, period)}
+    missing = [s for s, df in stocks.items() if df.empty]
+    if missing:
+        print(f"  No data for {', '.join(missing)}; leaving them out.")
+    if len(stocks) - len(missing) < 2:
+        return None
+    corr = returns_correlation(stocks)
+    print("\nCorrelation of daily returns:")
+    print(corr.round(2).to_string())
+    return plot_correlation_heatmap(corr)
+
+
+def output_candlestick(data: pd.DataFrame, symbol: str, save_dir: Path | None) -> None:
+    """Save the candlestick chart as HTML in ``save_dir``, or open it in the browser if that's None."""
+    candles = plot_candlestick(data, symbol)
+    if save_dir:
+        path = save_dir / f"{symbol}_candlestick.html"
+        candles.write_html(path)
+        print(f"Saved {path}")
+    else:
+        candles.show()
 
 
 def main() -> int:
@@ -113,27 +161,12 @@ def main() -> int:
     print_summary(symbol, data)
     figures = {f"{symbol}_technical": plot_technical_chart(data, symbol)}
 
-    if args.compare:
-        others = [s.upper() for s in args.compare if s.upper() != symbol]
-        print(f"\nFetching {', '.join(others)} for comparison...")
-        stocks = {symbol: data, **fetcher.get_multiple_stocks(others, args.period)}
-        missing = [s for s, df in stocks.items() if df.empty]
-        if missing:
-            print(f"  No data for {', '.join(missing)}; leaving them out.")
-        if len(stocks) - len(missing) >= 2:
-            corr = returns_correlation(stocks)
-            print("\nCorrelation of daily returns:")
-            print(corr.round(2).to_string())
-            figures["correlation"] = plot_correlation_heatmap(corr)
+    heatmap = compare_returns(fetcher, symbol, data, args.compare or [], args.period)
+    if heatmap is not None:
+        figures["correlation"] = heatmap
 
     if args.candlestick:
-        candles = plot_candlestick(data, symbol)
-        if args.save:
-            path = args.save / f"{symbol}_candlestick.html"
-            candles.write_html(path)
-            print(f"Saved {path}")
-        else:
-            candles.show()
+        output_candlestick(data, symbol, args.save)
 
     if args.save:
         for name, fig in figures.items():
