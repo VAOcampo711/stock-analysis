@@ -179,22 +179,22 @@ def plot_candlestick(data: pd.DataFrame, symbol: str) -> go.Figure:
     fig.add_trace(go.Candlestick(
         x=data.index, open=data["Open"], high=data["High"], low=data["Low"], close=data["Close"],
         name=symbol,
-        increasing=dict(line=dict(color=UP_COLOR, width=1), fillcolor=UP_COLOR),
-        decreasing=dict(line=dict(color=DOWN_COLOR, width=1), fillcolor=DOWN_COLOR),
+        increasing={"line": {"color": UP_COLOR, "width": 1}, "fillcolor": UP_COLOR},
+        decreasing={"line": {"color": DOWN_COLOR, "width": 1}, "fillcolor": DOWN_COLOR},
     ))
     # Slots 1 and 8 (blue, red) are taken by the candles, so overlays start at slot 2.
     for i, col in enumerate(_sma_columns(data), start=1):
         fig.add_trace(go.Scatter(x=data.index, y=data[col], mode="lines", name=col.replace("_", " "),
-                                 line=dict(color=SERIES_COLORS[i % 7], width=2)))
+                                 line={"color": SERIES_COLORS[i % 7], "width": 2}))
     fig.update_layout(
-        title=dict(text=f"{symbol} daily prices", x=0.01, font=dict(color=TEXT_PRIMARY)),
+        title={"text": f"{symbol} daily prices", "x": 0.01, "font": {"color": TEXT_PRIMARY}},
         template="plotly_white",
         paper_bgcolor=SURFACE, plot_bgcolor=SURFACE,
-        font=dict(family="system-ui, -apple-system, Segoe UI, sans-serif", color=TEXT_SECONDARY),
+        font={"family": "system-ui, -apple-system, Segoe UI, sans-serif", "color": TEXT_SECONDARY},
         hovermode="x unified",
-        xaxis=dict(rangeslider=dict(visible=False), showgrid=False, linecolor=AXIS_LINE),
-        yaxis=dict(title="Price ($)", gridcolor=GRIDLINE, zeroline=False),
-        legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0, xanchor="left"),
-        margin=dict(l=60, r=30, t=80, b=40),
+        xaxis={"rangeslider": {"visible": False}, "showgrid": False, "linecolor": AXIS_LINE},
+        yaxis={"title": "Price ($)", "gridcolor": GRIDLINE, "zeroline": False},
+        legend={"orientation": "h", "y": 1.02, "yanchor": "bottom", "x": 0, "xanchor": "left"},
+        margin={"l": 60, "r": 30, "t": 80, "b": 40},
     )
     return fig
