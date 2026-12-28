@@ -14,6 +14,7 @@ Small stock-analysis tool on Yahoo Finance data: fetch → technical indicators 
 - `--interactive` prompts on stdin for symbol, period and comparison tickers, using any command-line values as the bracketed defaults (`AAPL` if no symbol was given; type `none` to clear a defaulted `--compare` list). EOF or Ctrl-C cancels with exit code 1. To test it without a keyboard, pipe the answers in: `printf 'msft\n6mo\nnvda\n' | .venv/bin/python main.py -i --save /tmp/out`.
 - Without `--save`, matplotlib windows open and the script blocks until they're closed, and `--candlestick` opens a browser. `--save DIR` switches to the non-interactive Agg backend, writes PNGs (plus candlestick HTML) and closes figures after saving. Use it for headless runs and for checking chart output.
 - PyCharm run configurations for common invocations live in `.run/*.run.xml` (tracked in git; `.idea/` is not). They all run `main.py` from `$PROJECT_DIR$` with the project interpreter, differing only in `PARAMETERS`. The user's main entry point is "Choose stock" (`--interactive`). PyCharm is usually open on this project and keeps run configs in memory. If it saves after an external edit (e.g. the user clicks Apply in Edit Configurations), it writes its stale copy back under `<config name>.run.xml` and can delete the edited file. After editing `.run/` files, re-check the directory and have the user run File → Reload All from Disk. Add a new one by copying an existing file and changing `name` and `PARAMETERS`.
+- The user is on PyCharm's free version, so don't rely on Pro features (coverage runs, database tools, remote interpreters) in run configs or docs. Pro adds a `PythonCoverageRunConfigurationExtension` line to run configs; leave it out.
 - Tests: `.venv/bin/python -m unittest discover -s tests -v` (all offline; `StockDataFetcher` tests mock `yfinance`).
 
 ## Architecture
@@ -36,6 +37,6 @@ Small stock-analysis tool on Yahoo Finance data: fetch → technical indicators 
 ## Conventions
 
 - Whenever making code changes, update `claude_wip/COMMIT_MSG.txt` with a ready-to-use commit message describing the changes.
-- `README.md` is the guide for people cloning the repo from GitHub. When CLI options, run configurations, supported Python versions or indicator behaviour change, update its Usage, PyCharm and Requirements sections to match. `docs/example-chart.png` is a `--save` output of `plot_technical_chart`.
+- This is a personal project, so keep `README.md` short and in the owner's voice: what the tool does and how to run it, not a tutorial or a step-by-step guide for people cloning it. When CLI options, run configurations, supported Python versions or indicator behaviour change, update its Usage, Setup and Indicators sections to match. `docs/example-chart.png` is a `--save` output of `plot_technical_chart`.
 - Use `.iloc` for positional access on price Series (`series[-1]` on a `DatetimeIndex` is deprecated in pandas).
 - The module name uses British spelling, `visualiser`.
