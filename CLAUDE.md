@@ -16,6 +16,7 @@ Small stock-analysis tool on Yahoo Finance data: fetch → technical indicators 
 - PyCharm run configurations for common invocations live in `.run/*.run.xml` (tracked in git; `.idea/` is not). They all run `main.py` from `$PROJECT_DIR$` with the project interpreter, differing only in `PARAMETERS`. The user's main entry point is "Choose stock" (`--interactive`). PyCharm is usually open on this project and keeps run configs in memory. If it saves after an external edit (e.g. the user clicks Apply in Edit Configurations), it writes its stale copy back under `<config name>.run.xml` and can delete the edited file. After editing `.run/` files, re-check the directory and have the user run File → Reload All from Disk. Add a new one by copying an existing file and changing `name` and `PARAMETERS`.
 - The user is on PyCharm's free version, so don't rely on Pro features (coverage runs, database tools, remote interpreters) in run configs or docs. Pro adds a `PythonCoverageRunConfigurationExtension` line to run configs; leave it out.
 - Tests: `.venv/bin/python -m unittest discover -s tests -v` (all offline; `StockDataFetcher` tests mock `yfinance`).
+- CI: `.github/workflows/tests.yml` runs that same command on Python 3.12 and 3.13 for pushes to `main` and for pull requests. Keep its version matrix in step with `requires-python` in `pyproject.toml`.
 
 ## Architecture
 
